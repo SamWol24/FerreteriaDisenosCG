@@ -13,79 +13,203 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 public final class CatalogoControlador {
+
     private final CatalogoVista vista;
     private final ProductoDAO dao;
     private final Consumer<List<Producto>> actualizarCalculadora;
+
+    // Usuario autenticado. Si es null, la aplicación funciona como visitante.
+    private Usuario usuario;
+
     private List<Producto> productos = List.of();
     private final List<Producto> visibles = new ArrayList<>();
     private int id;
     private boolean actualizando;
 
-    private record Catalogo(List<Categoria> categorias, List<Marca> marcas,
+    private record Catalogo(
+            List<Categoria> categorias,
+            List<Marca> marcas,
             List<Producto> productos) {}
 
-    public CatalogoControlador(CatalogoVista vista, ProductoDAO dao,
+    public CatalogoControlador(
+            CatalogoVista vista,
+            ProductoDAO dao,
             Consumer<List<Producto>> actualizarCalculadora) {
+
         this.vista = vista;
         this.dao = dao;
         this.actualizarCalculadora = actualizarCalculadora;
-        vista.nuevo.addActionListener(e -> limpiar());
-        vista.cargar.addActionListener(e -> cargar());
-        vista.guardar.addActionListener(e -> guardar());
-        vista.eliminar.addActionListener(e -> eliminar());
-        vista.tabla.getSelectionModel().addListSelectionListener(e -> {
-            int fila = vista.tabla.getSelectedRow();
-            if (!actualizando && !e.getValueIsAdjusting() && fila >= 0) {
-                editar(visibles.get(fila));
+
+        // Acciones disponibles únicamente para administradores.
+        vista.nuevo.addActionListener(e -> {
+            if (esAdministrador()) {
+                limpiar();
             }
         });
+
+        vista.guardar.addActionListener(e -> guardar());
+        vista.eliminar.addActionListener(e -> eliminar());
+
+        // Consultar y buscar están disponibles para todos.
+        vista.tabla.getSelectionModel().addListSelectionListener(e -> {
+
+    int fila = vista.tabla.getSelectedRow();
+
+    if (!actualizando && !e.getValueIsAdjusting()) {
+
+        if (fila >= 0 && fila < visibles.size()) {
+
+            Producto producto = visibles.get(fila);
+
+            // Todos pueden consultar las especificaciones.
+            vista.mostrarEspecificaciones(producto);
+
+            // Solo el administrador puede editar.
+            if (esAdministrador()) {
+                editar(producto);
+            }
+
+        } else {
+            vista.mostrarEspecificaciones(null);
+        }
+    }
+});
+
         vista.buscar.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { filtrar(); }
-            @Override public void removeUpdate(DocumentEvent e) { filtrar(); }
-            @Override public void changedUpdate(DocumentEvent e) { filtrar(); }
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                filtrar();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                filtrar();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                filtrar();
+            }
         });
+
+        // Al iniciar, no hay administrador autenticado.
+        vista.configurarAdministracion(false);
         limpiar();
     }
 
+    // Comprueba que exista una sesión administrativa activa.
+    private boolean esAdministrador() {
+        return usuario != null
+                && usuario.activo()
+                && usuario.esAdministrador();
+    }
+
+    // Permite iniciar o cerrar la sesión administrativa.
+    public void establecerUsuario(Usuario usuario) {
+
+        this.usuario = usuario;
+
+        boolean administrador = esAdministrador();
+
+        vista.configurarAdministracion(administrador);
+
+        limpiar();
+
+        // Al cerrar sesión se limpia la selección de la tabla.
+        if (!administrador) {
+            vista.tabla.clearSelection();
+        }
+    }
+
+    // Consulta los datos del catálogo.
     public void cargar() {
-        Acciones.consultar(vista, () -> new Catalogo(dao.categorias(), dao.marcas(), dao.listar()),
+        Acciones.consultar(
+                vista,
+                () -> new Catalogo(
+                        dao.categorias(),
+                        dao.marcas(),
+                        dao.listar()),
                 this::mostrar);
     }
 
     private void mostrar(Catalogo datos) {
+
         vista.categoria.removeAllItems();
         datos.categorias().forEach(vista.categoria::addItem);
+
         vista.marca.removeAllItems();
         vista.marca.addItem(new Marca(0, "Sin marca"));
         datos.marcas().forEach(vista.marca::addItem);
+
         productos = datos.productos();
+
         filtrar();
         limpiar();
-        actualizarCalculadora.accept(productos.stream().filter(Producto::activo).toList());
+
+        actualizarCalculadora.accept(
+                productos.stream()
+                        .filter(Producto::activo)
+                        .toList());
     }
 
+    // Filtra los productos por código, nombre, categoría o marca.
     private void filtrar() {
+
         actualizando = true;
-        String busqueda = vista.buscar.getText().strip().toLowerCase(Locale.ROOT);
+
+        String busqueda = vista.buscar.getText()
+                .strip()
+                .toLowerCase(Locale.ROOT);
+
         var tabla = (DefaultTableModel) vista.tabla.getModel();
+
         tabla.setRowCount(0);
         visibles.clear();
+
         for (Producto p : productos) {
-            String marca = p.marca() == null ? "" : p.marca().nombre();
-            String clave = String.join(" ", p.codigo(), p.nombre(), p.categoria().nombre(), marca);
+
+            String marca = p.marca() == null
+                    ? ""
+                    : p.marca().nombre();
+
+            String clave = String.join(
+                    " ",
+                    p.codigo(),
+                    p.nombre(),
+                    p.categoria().nombre(),
+                    marca);
+
             if (clave.toLowerCase(Locale.ROOT).contains(busqueda)) {
+
                 visibles.add(p);
-                tabla.addRow(new Object[]{p.codigo(), p.nombre(), p.categoria().nombre(), marca,
-                    p.unidad(), Estilo.cop(p.venta()), p.inventario().cantidad(),p.inventario().minimo(),
-                    !p.activo() ? "Inactivo" : p.inventario().stockBajo() ? "Stock bajo" : "Activo"});
+
+                tabla.addRow(new Object[]{
+                    p.codigo(),
+                    p.nombre(),
+                    p.categoria().nombre(),
+                    marca,
+                    p.unidad(),
+                    Estilo.cop(p.venta()),
+                    p.inventario().cantidad(),
+                    p.inventario().minimo(),
+                    !p.activo()
+                    ? "Inactivo"
+                    : p.inventario().stockBajo()
+                    ? "Stock bajo"
+                    : "Activo"
+                });
             }
         }
+
         actualizando = false;
     }
 
     private void limpiar() {
+
         id = 0;
+
         vista.tabla.clearSelection();
+        vista.mostrarEspecificaciones(null);
         vista.codigo.setText("");
         vista.nombre.setText("");
         vista.compra.setText("0");
@@ -94,80 +218,144 @@ public final class CatalogoControlador {
         vista.stock.setText("0");
         vista.minimo.setText("0");
         vista.activo.setSelected(true);
-        if (vista.categoria.getItemCount() > 0) vista.categoria.setSelectedIndex(0);
-        if (vista.marca.getItemCount() > 0) vista.marca.setSelectedIndex(0);
+
+        if (vista.categoria.getItemCount() > 0) {
+            vista.categoria.setSelectedIndex(0);
+        }
+
+        if (vista.marca.getItemCount() > 0) {
+            vista.marca.setSelectedIndex(0);
+        }
     }
 
     private void editar(Producto p) {
+
+        if (!esAdministrador()) {
+            return;
+        }
+
         id = p.id();
+
         vista.codigo.setText(p.codigo());
         vista.nombre.setText(p.nombre());
         vista.compra.setText(p.compra().toPlainString());
         vista.venta.setText(p.venta().toPlainString());
         vista.unidad.setText(p.unidad());
-        vista.stock.setText(Integer.toString(p.inventario().cantidad()));
-        vista.minimo.setText(Integer.toString(p.inventario().minimo()));
+        vista.stock.setText(
+                Integer.toString(p.inventario().cantidad()));
+        vista.minimo.setText(
+                Integer.toString(p.inventario().minimo()));
+
         vista.activo.setSelected(p.activo());
         vista.categoria.setSelectedItem(p.categoria());
-        if (p.marca() == null) vista.marca.setSelectedIndex(0);
-        else vista.marca.setSelectedItem(p.marca());
+
+        if (p.marca() == null) {
+            vista.marca.setSelectedIndex(0);
+        } else {
+            vista.marca.setSelectedItem(p.marca());
+        }
     }
 
     private void guardar() {
+
+        if (!esAdministrador()) {
+            Acciones.error(vista,
+                    "Debes iniciar sesión como administrador.");
+            return;
+        }
+
         try {
-            String codigo = Acciones.texto(vista.codigo, "Código", 30);
-            String nombre = Acciones.texto(vista.nombre, "Nombre", 120);
-            String unidad = Acciones.texto(vista.unidad, "Unidad", 30);
-            var compra = Acciones.decimal(vista.compra, "Compra", 10, 2);
-            var venta = Acciones.decimal(vista.venta, "Venta", 10, 2);
-            int stock = Acciones.decimal(vista.stock, "Stock", 9, 0).intValueExact();
-            int minimo = Acciones.decimal(vista.minimo, "Stock mínimo", 9, 0).intValueExact();
+
+            String codigo = Acciones.texto(
+                    vista.codigo, "Código", 30);
+
+            String nombre = Acciones.texto(
+                    vista.nombre, "Nombre", 120);
+
+            String unidad = Acciones.texto(
+                    vista.unidad, "Unidad", 30);
+
+            var compra = Acciones.decimal(
+                    vista.compra, "Compra", 10, 2);
+
+            var venta = Acciones.decimal(
+                    vista.venta, "Venta", 10, 2);
+
+            int stock = Acciones.decimal(
+                    vista.stock, "Stock", 9, 0).intValueExact();
+
+            int minimo = Acciones.decimal(
+                    vista.minimo, "Stock mínimo", 9, 0).intValueExact();
+
             var categoria = (Categoria) vista.categoria.getSelectedItem();
             var marca = (Marca) vista.marca.getSelectedItem();
+
             if (categoria == null || venta.signum() <= 0) {
-                throw new IllegalArgumentException("Selecciona una categoría y escribe un precio de venta mayor a cero.");
+                throw new IllegalArgumentException(
+                        "Selecciona una categoría y escribe un precio de venta mayor a cero.");
             }
-            var producto = new Producto(id, codigo, nombre, compra, venta, unidad, categoria,
+
+            var producto = new Producto(
+                    id,
+                    codigo,
+                    nombre,
+                    compra,
+                    venta,
+                    unidad,
+                    categoria,
                     marca != null && marca.id() == 0 ? null : marca,
-                    new Inventario(stock, minimo), vista.activo.isSelected());
+                    new Inventario(stock, minimo),
+                    vista.activo.isSelected());
+
             Acciones.consultar(vista, () -> {
                 dao.guardar(producto);
                 return producto.codigo();
             }, codigoGuardado -> {
-                javax.swing.JOptionPane.showMessageDialog(vista, "Producto guardado: " + codigoGuardado);
+                javax.swing.JOptionPane.showMessageDialog(
+                        vista,
+                        "Producto guardado: " + codigoGuardado);
                 cargar();
             });
+
         } catch (IllegalArgumentException ex) {
             Acciones.error(vista, ex.getMessage());
         }
     }
+
     private void eliminar() {
-    if (id == 0) {
-        Acciones.error(vista, "Selecciona un producto para eliminar.");
-        return;
+
+        if (!esAdministrador()) {
+            Acciones.error(vista,
+                    "Debes iniciar sesión como administrador.");
+            return;
+        }
+
+        if (id == 0) {
+            Acciones.error(vista,
+                    "Selecciona un producto para eliminar.");
+            return;
+        }
+
+        int confirmacion = javax.swing.JOptionPane.showConfirmDialog(
+                vista,
+                "¿Deseas eliminar este producto del catálogo?",
+                "Confirmar eliminación",
+                javax.swing.JOptionPane.YES_NO_OPTION);
+
+        if (confirmacion != javax.swing.JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        int idProducto = id;
+
+        Acciones.consultar(vista, () -> {
+            dao.eliminar(idProducto);
+            return idProducto;
+        }, resultado -> {
+            javax.swing.JOptionPane.showMessageDialog(
+                    vista,
+                    "Producto desactivado correctamente.");
+            cargar();
+        });
     }
-
-    int confirmacion = javax.swing.JOptionPane.showConfirmDialog(
-            vista,
-            "¿Deseas eliminar este producto del catálogo?",
-            "Confirmar eliminación",
-            javax.swing.JOptionPane.YES_NO_OPTION
-    );
-
-    if (confirmacion != javax.swing.JOptionPane.YES_OPTION) {
-        return;
-    }
-
-    int idProducto = id;
-
-    Acciones.consultar(vista, () -> {
-        dao.eliminar(idProducto);
-        return idProducto;
-    }, resultado -> {
-        javax.swing.JOptionPane.showMessageDialog(
-                vista, "Producto desactivado correctamente."
-        );
-        cargar();
-    });
-}
 }

@@ -4,10 +4,15 @@
  */
 package cg.modelo;
 
-/**
- *
- * @author cordo
- */
-public class Usuario {
-    
+public record Usuario(
+        int id,
+        String nombreUsuario,
+        String passwordHash,
+        int idRol,
+        String nombreRol,
+        boolean activo
+) {
+    public boolean esAdministrador() {
+        return "ADMIN".equalsIgnoreCase(nombreRol);
+    }
 }
