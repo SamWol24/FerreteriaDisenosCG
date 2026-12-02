@@ -30,21 +30,37 @@ public final class CotizacionControlador {
     }
 
     private void calcular() {
-        try {
-            var producto = (Producto) vista.producto.getSelectedItem();
-            if (producto == null) throw new IllegalArgumentException("Selecciona un producto activo.");
-            var area = Acciones.decimal(vista.area, "Área", 6, 3);
-            var tasa = Acciones.decimal(vista.tasa, "Unidades por m²", 6, 3);
-            var desperdicio = Acciones.decimal(vista.desperdicio, "Desperdicio", 3, 2);
-            var linea = CalculadoraMateriales.estimar(producto, area, tasa,
-                    desperdicio, vista.entera.isSelected());
-            detalles.removeIf(anterior -> anterior.productoId() == linea.productoId());
-            detalles.add(linea);
-            resumen();
-        } catch (IllegalArgumentException ex) {
-            Acciones.error(vista, ex.getMessage());
+    try {
+        var producto = (Producto) vista.producto.getSelectedItem();
+
+        if (producto == null) {
+            throw new IllegalArgumentException(
+                    "Selecciona un producto activo.");
         }
+
+        var area = Acciones.decimal(
+                vista.area, "Área", 6, 3);
+
+        var desperdicio = Acciones.decimal(
+                vista.desperdicio, "Desperdicio", 3, 2);
+
+        var linea = CalculadoraMateriales.estimar(
+                producto,
+                area,
+                desperdicio,
+                vista.entera.isSelected());
+
+        detalles.removeIf(
+                anterior -> anterior.productoId() == linea.productoId());
+
+        detalles.add(linea);
+
+        resumen();
+
+    } catch (IllegalArgumentException ex) {
+        Acciones.error(vista, ex.getMessage());
     }
+}
 
     private void quitar() {
         int fila = vista.tabla.getSelectedRow();

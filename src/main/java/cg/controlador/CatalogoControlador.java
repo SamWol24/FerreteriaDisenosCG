@@ -314,6 +314,28 @@ public final class CatalogoControlador {
                 throw new IllegalArgumentException(
                         "Selecciona un tipo de rendimiento.");
             }
+            // Verifica que la unidad corresponda al tipo de rendimiento.
+String unidadNormalizada = unidad.toLowerCase(Locale.ROOT);
+
+boolean unidadValida = switch (tipoRendimiento) {
+    case "M2_POR_UNIDAD", "UNIDADES_POR_M2" ->
+        unidadNormalizada.equals("unidad")
+        || unidadNormalizada.equals("unidades");
+
+    case "KG_POR_M2" ->
+        unidadNormalizada.equals("kg");
+
+    case "M3_POR_M2" ->
+        unidadNormalizada.equals("m3")
+        || unidadNormalizada.equals("m³");
+
+    default -> false;
+};
+
+if (!unidadValida) {
+    throw new IllegalArgumentException(
+            "La unidad del producto no corresponde al tipo de rendimiento seleccionado.");
+}
 
             int stock = Acciones.decimal(
                     vista.stock, "Stock", 9, 0).intValueExact();

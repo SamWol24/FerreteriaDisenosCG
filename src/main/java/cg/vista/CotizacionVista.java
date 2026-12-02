@@ -9,7 +9,6 @@ public final class CotizacionVista extends JPanel {
     private static final long serialVersionUID = 1L;
     public final JTextField cliente = new JTextField();
     public final JTextField area = new JTextField("12");
-    public final JTextField tasa = new JTextField("50");
     public final JTextField desperdicio = new JTextField("10");
     public final JComboBox<Producto> producto = new JComboBox<>();
     public final JComboBox<TipoObra> obra = new JComboBox<>(TipoObra.values());
@@ -29,7 +28,6 @@ public final class CotizacionVista extends JPanel {
         Estilo.campo(datos, "Tipo de obra", obra);
         Estilo.campo(datos, "Material", producto);
         Estilo.campo(datos, "Área neta (m²)", area);
-        Estilo.campo(datos, "Unidades por m²", tasa);
         Estilo.campo(datos, "Desperdicio (%)", desperdicio);
         datos.add(entera);
         datos.add(agregar);
