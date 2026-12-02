@@ -33,7 +33,7 @@ public final class CatalogoVista extends JPanel {
             "Código", "Material", "Categoría", "Marca",
             "Unidad", "Precio", "Stock", "Mínimo", "Estado"));
 
-    // Panel de especificaciones visible para todos.
+    // Panel de especificaciones para visitantes.
     private final JPanel especificaciones = new JPanel(
             new BorderLayout(8, 8));
 
@@ -58,6 +58,9 @@ public final class CatalogoVista extends JPanel {
     public CatalogoVista() {
 
         super(new BorderLayout(0, 8));
+
+        //permite seleccionar o escribir una marca.
+        marca.setEditable(true);
 
         JPanel filtro = new JPanel(
                 new FlowLayout(FlowLayout.LEFT));
@@ -114,7 +117,7 @@ public final class CatalogoVista extends JPanel {
         administracion.add(datos, BorderLayout.CENTER);
         administracion.add(botones, BorderLayout.SOUTH);
 
-        // Sección inferior: especificaciones y administración.
+        // Sección inferior.
         JPanel inferior = new JPanel();
         inferior.setLayout(new BoxLayout(inferior, BoxLayout.Y_AXIS));
 
@@ -165,11 +168,14 @@ public final class CatalogoVista extends JPanel {
                         : "Activo"));
     }
 
-    // Muestra u oculta las opciones administrativas.
+    // Muestra u oculta las opciones según el tipo de usuario.
     public void configurarAdministracion(boolean esAdministrador) {
 
         datos.setVisible(esAdministrador);
         botones.setVisible(esAdministrador);
+
+        // las especificaciones solo se muestran al visitante.
+        especificaciones.setVisible(!esAdministrador);
 
         revalidate();
         repaint();

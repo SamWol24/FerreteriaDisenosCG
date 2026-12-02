@@ -288,7 +288,24 @@ public final class CatalogoControlador {
                     vista.minimo, "Stock mínimo", 9, 0).intValueExact();
 
             var categoria = (Categoria) vista.categoria.getSelectedItem();
-            var marca = (Marca) vista.marca.getSelectedItem();
+            Object valorMarca = vista.marca.getEditor().getItem();
+
+String nombreMarca = "";
+
+Marca marcaSeleccionada = null;
+
+if (valorMarca instanceof Marca m) {
+
+    if (m.id() > 0) {
+        marcaSeleccionada = m;
+    }
+
+    nombreMarca = m.nombre();
+
+} else if (valorMarca != null) {
+
+    nombreMarca = valorMarca.toString().strip();
+}
 
             if (categoria == null || venta.signum() <= 0) {
                 throw new IllegalArgumentException(
@@ -303,12 +320,13 @@ public final class CatalogoControlador {
                     venta,
                     unidad,
                     categoria,
-                    marca != null && marca.id() == 0 ? null : marca,
+                    marcaSeleccionada,
                     new Inventario(stock, minimo),
                     vista.activo.isSelected());
+            final String nombreMarcaFinal = nombreMarca;
 
             Acciones.consultar(vista, () -> {
-                dao.guardar(producto);
+                dao.guardar(producto, nombreMarcaFinal);
                 return producto.codigo();
             }, codigoGuardado -> {
                 javax.swing.JOptionPane.showMessageDialog(

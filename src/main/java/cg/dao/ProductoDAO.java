@@ -56,48 +56,142 @@ public final class ProductoDAO {
     }
 
     public void guardar(Producto producto) throws SQLException {
-        boolean nuevo = producto.id() == 0;
-        String sql = nuevo
-                ? """
-                  INSERT INTO producto (codigo, nombre, precio_compra, precio_venta,
-                    unidad_medida, id_categoria, id_marca, estado) VALUES (?,?,?,?,?,?,?,?)
-                  """
-                : """
-                  UPDATE producto SET codigo=?, nombre=?, precio_compra=?, precio_venta=?,
-                    unidad_medida=?, id_categoria=?, id_marca=?, estado=? WHERE id_producto=?
-                  """;
-        try (var cn = Conexion.abrir()) {
-            cn.setAutoCommit(false);
-            try (var ps = cn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+    String nombreMarca = producto.marca() == null
+            ? null
+            : producto.marca().nombre();
+
+    guardar(producto, nombreMarca);
+}
+
+// Guarda el producto y registra la marca si todavía no existe.
+public void guardar(Producto producto, String nombreMarca)
+        throws SQLException {
+
+    boolean nuevo = producto.id() == 0;
+
+    String sql = nuevo
+            ? """
+              INSERT INTO producto (codigo, nombre, precio_compra, precio_venta,
+                unidad_medida, id_categoria, id_marca, estado)
+              VALUES (?,?,?,?,?,?,?,?)
+              """
+            : """
+              UPDATE producto SET codigo=?, nombre=?, precio_compra=?,
+                precio_venta=?, unidad_medida=?, id_categoria=?,
+                id_marca=?, estado=? WHERE id_producto=?
+              """;
+
+    try (var cn = Conexion.abrir()) {
+
+        cn.setAutoCommit(false);
+
+        try {
+            // Buscar la marca o crearla si es nueva.
+            Marca marca = obtenerOCrearMarca(cn, nombreMarca);
+
+            try (var ps = cn.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS)) {
+
                 ps.setString(1, producto.codigo());
                 ps.setString(2, producto.nombre());
                 ps.setBigDecimal(3, producto.compra());
                 ps.setBigDecimal(4, producto.venta());
                 ps.setString(5, producto.unidad());
                 ps.setInt(6, producto.categoria().id());
-                if (producto.marca() == null) {
+
+                if (marca == null) {
                     ps.setNull(7, Types.INTEGER);
                 } else {
-                    ps.setInt(7, producto.marca().id());
+                    ps.setInt(7, marca.id());
                 }
+
                 ps.setBoolean(8, producto.activo());
-                if (!nuevo) ps.setInt(9, producto.id());
+
+                if (!nuevo) {
+                    ps.setInt(9, producto.id());
+                }
+
                 ps.executeUpdate();
+
                 int id = producto.id();
+
                 if (nuevo) {
                     try (var claves = ps.getGeneratedKeys()) {
-                        if (!claves.next()) throw new SQLException("No se generó el ID del producto.");
+                        if (!claves.next()) {
+                            throw new SQLException(
+                                    "No se generó el ID del producto.");
+                        }
+
                         id = claves.getInt(1);
                     }
                 }
+
                 guardarInventario(cn, id, producto.inventario());
-                cn.commit();
-            } catch (SQLException ex) {
-                cn.rollback();
-                throw ex;
+            }
+
+            cn.commit();
+
+        } catch (SQLException ex) {
+            cn.rollback();
+            throw ex;
+        }
+    }
+}
+
+// Busca una marca existente o registra una nueva.
+private Marca obtenerOCrearMarca(Connection cn, String nombre)
+        throws SQLException {
+
+    if (nombre == null || nombre.isBlank()
+            || nombre.strip().equalsIgnoreCase("Sin marca")) {
+        return null;
+    }
+
+    String nombreLimpio = nombre.strip();
+
+    String consultaSQL = """
+            SELECT id_marca, nombre
+            FROM marca
+            WHERE LOWER(TRIM(nombre)) = LOWER(?)
+            LIMIT 1
+            """;
+
+    try (var ps = cn.prepareStatement(consultaSQL)) {
+
+        ps.setString(1, nombreLimpio);
+
+        try (var rs = ps.executeQuery()) {
+
+            if (rs.next()) {
+                return new Marca(
+                        rs.getInt("id_marca"),
+                        rs.getString("nombre")
+                );
             }
         }
     }
+
+    String insertarSQL = "INSERT INTO marca (nombre) VALUES (?)";
+
+    try (var ps = cn.prepareStatement(
+            insertarSQL, Statement.RETURN_GENERATED_KEYS)) {
+
+        ps.setString(1, nombreLimpio);
+        ps.executeUpdate();
+
+        try (var claves = ps.getGeneratedKeys()) {
+
+            if (claves.next()) {
+                return new Marca(
+                        claves.getInt(1),
+                        nombreLimpio
+                );
+            }
+        }
+    }
+
+    throw new SQLException("No fue posible registrar la marca.");
+}
 
     private void guardarInventario(Connection cn, int id, Inventario inventario) throws SQLException {
         String sql = """
