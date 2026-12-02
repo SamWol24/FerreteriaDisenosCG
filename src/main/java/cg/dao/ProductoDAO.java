@@ -62,7 +62,9 @@ public final class ProductoDAO {
             while (rs.next()) {
                 Marca marca = rs.getString("marca") == null
                         ? null
-                        : new Marca(rs.getInt("id_marca"), rs.getString("marca"));
+                        : new Marca(
+                                rs.getInt("id_marca"),
+                                rs.getString("marca"));
 
                 lista.add(new Producto(
                         rs.getInt("id_producto"),
@@ -72,6 +74,7 @@ public final class ProductoDAO {
                         rs.getBigDecimal("precio_venta"),
                         rs.getString("unidad_medida"),
                         rs.getBigDecimal("cobertura_m2"),
+                        rs.getString("tipo_rendimiento"),
                         new Categoria(
                                 rs.getInt("id_categoria"),
                                 rs.getString("categoria")),
@@ -105,15 +108,16 @@ public final class ProductoDAO {
                 ? """
                   INSERT INTO producto (
                       codigo, nombre, precio_compra, precio_venta,
-                      unidad_medida, cobertura_m2, id_categoria, id_marca, estado
+                      unidad_medida, cobertura_m2, tipo_rendimiento,
+                      id_categoria, id_marca, estado
                   )
-                  VALUES (?,?,?,?,?,?,?,?,?)
+                  VALUES (?,?,?,?,?,?,?,?,?,?)
                   """
                 : """
                   UPDATE producto SET
                       codigo=?, nombre=?, precio_compra=?,
                       precio_venta=?, unidad_medida=?, cobertura_m2=?,
-                      id_categoria=?, id_marca=?, estado=?
+                      tipo_rendimiento=?, id_categoria=?, id_marca=?, estado=?
                   WHERE id_producto=?
                   """;
 
@@ -138,18 +142,20 @@ public final class ProductoDAO {
                         ps.setBigDecimal(6, producto.coberturaM2());
                     }
 
-                    ps.setInt(7, producto.categoria().id());
+                    ps.setString(7, producto.tipoRendimiento());
+
+                    ps.setInt(8, producto.categoria().id());
 
                     if (marca == null) {
-                        ps.setNull(8, Types.INTEGER);
+                        ps.setNull(9, Types.INTEGER);
                     } else {
-                        ps.setInt(8, marca.id());
+                        ps.setInt(9, marca.id());
                     }
 
-                    ps.setBoolean(9, producto.activo());
+                    ps.setBoolean(10, producto.activo());
 
                     if (!nuevo) {
-                        ps.setInt(10, producto.id());
+                        ps.setInt(11, producto.id());
                     }
 
                     ps.executeUpdate();

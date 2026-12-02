@@ -23,6 +23,14 @@ public final class CatalogoVista extends JPanel {
     public final JComboBox<Categoria> categoria = new JComboBox<>();
     public final JComboBox<Marca> marca = new JComboBox<>();
 
+    public final JComboBox<String> tipoRendimiento = new JComboBox<>(
+            new String[]{
+                "M2_POR_UNIDAD",
+                "UNIDADES_POR_M2",
+                "KG_POR_M2",
+                "M3_POR_M2"
+            });
+
     public final JCheckBox activo = new JCheckBox("Activo", true);
 
     public final JButton nuevo = new JButton("Nuevo");
@@ -52,6 +60,8 @@ public final class CatalogoVista extends JPanel {
 
     // Paneles administrativos.
     private final JPanel datos = Estilo.formulario();
+    private final JLabel etiquetaRendimiento =
+        new JLabel("Cobertura (m²/unidad)");
 
     private final JPanel botones = new JPanel(
             new FlowLayout(FlowLayout.RIGHT));
@@ -60,7 +70,7 @@ public final class CatalogoVista extends JPanel {
 
         super(new BorderLayout(0, 8));
 
-        //permite seleccionar o escribir una marca.
+        // Permite seleccionar o escribir una marca.
         marca.setEditable(true);
 
         JPanel filtro = new JPanel(
@@ -103,13 +113,19 @@ public final class CatalogoVista extends JPanel {
         Estilo.campo(datos, "Compra (COP)", compra);
         Estilo.campo(datos, "Venta (COP)", venta);
         Estilo.campo(datos, "Unidad", unidad);
-        Estilo.campo(datos, "Cobertura (m² por unidad)", cobertura);
+        etiquetaRendimiento.setLabelFor(cobertura);
+        datos.add(etiquetaRendimiento);
+        datos.add(cobertura);
+        Estilo.campo(datos, "Tipo de rendimiento", tipoRendimiento);
         Estilo.campo(datos, "Categoría", categoria);
         Estilo.campo(datos, "Marca", marca);
         Estilo.campo(datos, "Stock", stock);
         Estilo.campo(datos, "Stock mínimo", minimo);
 
         datos.add(activo);
+        tipoRendimiento.addActionListener(
+        e -> actualizarEtiquetaRendimiento());
+        actualizarEtiquetaRendimiento();
 
         botones.add(nuevo);
         botones.add(eliminar);
@@ -176,10 +192,32 @@ public final class CatalogoVista extends JPanel {
         datos.setVisible(esAdministrador);
         botones.setVisible(esAdministrador);
 
-        // las especificaciones solo se muestran al visitante.
         especificaciones.setVisible(!esAdministrador);
 
         revalidate();
         repaint();
     }
+    // Actualiza la etiqueta según el tipo de rendimiento.
+private void actualizarEtiquetaRendimiento() {
+
+    String tipo = (String) tipoRendimiento.getSelectedItem();
+
+    switch (tipo == null ? "" : tipo) {
+
+        case "M2_POR_UNIDAD" ->
+            etiquetaRendimiento.setText("Cobertura (m²/unidad)");
+
+        case "UNIDADES_POR_M2" ->
+            etiquetaRendimiento.setText("Consumo (unidades/m²)");
+
+        case "KG_POR_M2" ->
+            etiquetaRendimiento.setText("Consumo (kg/m²)");
+
+        case "M3_POR_M2" ->
+            etiquetaRendimiento.setText("Consumo (m³/m²)");
+
+        default ->
+            etiquetaRendimiento.setText("Rendimiento");
+    }
+}
 }

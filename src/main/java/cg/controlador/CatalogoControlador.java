@@ -40,7 +40,6 @@ public final class CatalogoControlador {
         this.dao = dao;
         this.actualizarCalculadora = actualizarCalculadora;
 
-        // Acciones disponibles únicamente para administradores.
         vista.nuevo.addActionListener(e -> {
             if (esAdministrador()) {
                 limpiar();
@@ -50,7 +49,6 @@ public final class CatalogoControlador {
         vista.guardar.addActionListener(e -> guardar());
         vista.eliminar.addActionListener(e -> eliminar());
 
-        // Consultar y buscar están disponibles para todos.
         vista.tabla.getSelectionModel().addListSelectionListener(e -> {
 
             int fila = vista.tabla.getSelectedRow();
@@ -61,10 +59,8 @@ public final class CatalogoControlador {
 
                     Producto producto = visibles.get(fila);
 
-                    // Todos pueden consultar las especificaciones.
                     vista.mostrarEspecificaciones(producto);
 
-                    // Solo el administrador puede editar.
                     if (esAdministrador()) {
                         editar(producto);
                     }
@@ -92,7 +88,6 @@ public final class CatalogoControlador {
             }
         });
 
-        // Al iniciar, no hay administrador autenticado.
         vista.configurarAdministracion(false);
         limpiar();
     }
@@ -115,7 +110,6 @@ public final class CatalogoControlador {
 
         limpiar();
 
-        // Al cerrar sesión se limpia la selección de la tabla.
         if (!administrador) {
             vista.tabla.clearSelection();
         }
@@ -221,6 +215,9 @@ public final class CatalogoControlador {
         vista.minimo.setText("0");
         vista.activo.setSelected(true);
 
+        // Tipo de rendimiento predeterminado.
+        vista.tipoRendimiento.setSelectedItem("M2_POR_UNIDAD");
+
         if (vista.categoria.getItemCount() > 0) {
             vista.categoria.setSelectedIndex(0);
         }
@@ -249,6 +246,11 @@ public final class CatalogoControlador {
                 p.coberturaM2() == null
                 ? ""
                 : p.coberturaM2().toPlainString());
+
+        vista.tipoRendimiento.setSelectedItem(
+                p.tipoRendimiento() == null
+                ? "M2_POR_UNIDAD"
+                : p.tipoRendimiento());
 
         vista.stock.setText(
                 Integer.toString(p.inventario().cantidad()));
@@ -292,17 +294,25 @@ public final class CatalogoControlador {
             var venta = Acciones.decimal(
                     vista.venta, "Venta", 10, 2);
 
-            // La cobertura es opcional.
-            String textoCobertura = vista.cobertura.getText().strip();
+            // El rendimiento es opcional.
+            String textoRendimiento = vista.cobertura.getText().strip();
 
-            java.math.BigDecimal cobertura = textoCobertura.isEmpty()
+            java.math.BigDecimal rendimiento = textoRendimiento.isEmpty()
                     ? null
                     : Acciones.decimal(
-                            vista.cobertura, "Cobertura", 7, 3);
+                            vista.cobertura, "Rendimiento", 7, 3);
 
-            if (cobertura != null && cobertura.signum() <= 0) {
+            if (rendimiento != null && rendimiento.signum() <= 0) {
                 throw new IllegalArgumentException(
-                        "La cobertura debe ser mayor a cero.");
+                        "El rendimiento debe ser mayor a cero.");
+            }
+
+            String tipoRendimiento =
+                    (String) vista.tipoRendimiento.getSelectedItem();
+
+            if (tipoRendimiento == null) {
+                throw new IllegalArgumentException(
+                        "Selecciona un tipo de rendimiento.");
             }
 
             int stock = Acciones.decimal(
@@ -336,7 +346,6 @@ public final class CatalogoControlador {
                         "Selecciona una categoría y escribe un precio de venta mayor a cero.");
             }
 
-            // Se incluye la cobertura en el producto.
             var producto = new Producto(
                     id,
                     codigo,
@@ -344,7 +353,8 @@ public final class CatalogoControlador {
                     compra,
                     venta,
                     unidad,
-                    cobertura,
+                    rendimiento,
+                    tipoRendimiento,
                     categoria,
                     marcaSeleccionada,
                     new Inventario(stock, minimo),

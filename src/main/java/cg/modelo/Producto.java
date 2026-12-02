@@ -10,6 +10,7 @@ public record Producto(
         BigDecimal venta,
         String unidad,
         BigDecimal coberturaM2,
+        String tipoRendimiento,
         Categoria categoria,
         Marca marca,
         Inventario inventario,
