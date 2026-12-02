@@ -53,27 +53,27 @@ public final class CatalogoControlador {
         // Consultar y buscar están disponibles para todos.
         vista.tabla.getSelectionModel().addListSelectionListener(e -> {
 
-    int fila = vista.tabla.getSelectedRow();
+            int fila = vista.tabla.getSelectedRow();
 
-    if (!actualizando && !e.getValueIsAdjusting()) {
+            if (!actualizando && !e.getValueIsAdjusting()) {
 
-        if (fila >= 0 && fila < visibles.size()) {
+                if (fila >= 0 && fila < visibles.size()) {
 
-            Producto producto = visibles.get(fila);
+                    Producto producto = visibles.get(fila);
 
-            // Todos pueden consultar las especificaciones.
-            vista.mostrarEspecificaciones(producto);
+                    // Todos pueden consultar las especificaciones.
+                    vista.mostrarEspecificaciones(producto);
 
-            // Solo el administrador puede editar.
-            if (esAdministrador()) {
-                editar(producto);
+                    // Solo el administrador puede editar.
+                    if (esAdministrador()) {
+                        editar(producto);
+                    }
+
+                } else {
+                    vista.mostrarEspecificaciones(null);
+                }
             }
-
-        } else {
-            vista.mostrarEspecificaciones(null);
-        }
-    }
-});
+        });
 
         vista.buscar.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -204,6 +204,7 @@ public final class CatalogoControlador {
         actualizando = false;
     }
 
+    // Limpia el formulario.
     private void limpiar() {
 
         id = 0;
@@ -215,6 +216,7 @@ public final class CatalogoControlador {
         vista.compra.setText("0");
         vista.venta.setText("");
         vista.unidad.setText("unidad");
+        vista.cobertura.setText("");
         vista.stock.setText("0");
         vista.minimo.setText("0");
         vista.activo.setSelected(true);
@@ -228,6 +230,7 @@ public final class CatalogoControlador {
         }
     }
 
+    // Carga los datos del producto seleccionado en el formulario.
     private void editar(Producto p) {
 
         if (!esAdministrador()) {
@@ -241,8 +244,15 @@ public final class CatalogoControlador {
         vista.compra.setText(p.compra().toPlainString());
         vista.venta.setText(p.venta().toPlainString());
         vista.unidad.setText(p.unidad());
+
+        vista.cobertura.setText(
+                p.coberturaM2() == null
+                ? ""
+                : p.coberturaM2().toPlainString());
+
         vista.stock.setText(
                 Integer.toString(p.inventario().cantidad()));
+
         vista.minimo.setText(
                 Integer.toString(p.inventario().minimo()));
 
@@ -256,6 +266,7 @@ public final class CatalogoControlador {
         }
     }
 
+    // Guarda un producto nuevo o actualiza uno existente.
     private void guardar() {
 
         if (!esAdministrador()) {
@@ -281,6 +292,19 @@ public final class CatalogoControlador {
             var venta = Acciones.decimal(
                     vista.venta, "Venta", 10, 2);
 
+            // La cobertura es opcional.
+            String textoCobertura = vista.cobertura.getText().strip();
+
+            java.math.BigDecimal cobertura = textoCobertura.isEmpty()
+                    ? null
+                    : Acciones.decimal(
+                            vista.cobertura, "Cobertura", 7, 3);
+
+            if (cobertura != null && cobertura.signum() <= 0) {
+                throw new IllegalArgumentException(
+                        "La cobertura debe ser mayor a cero.");
+            }
+
             int stock = Acciones.decimal(
                     vista.stock, "Stock", 9, 0).intValueExact();
 
@@ -288,30 +312,31 @@ public final class CatalogoControlador {
                     vista.minimo, "Stock mínimo", 9, 0).intValueExact();
 
             var categoria = (Categoria) vista.categoria.getSelectedItem();
+
+            // Permite seleccionar una marca existente o escribir una nueva.
             Object valorMarca = vista.marca.getEditor().getItem();
 
-String nombreMarca = "";
+            String nombreMarca = "";
+            Marca marcaSeleccionada = null;
 
-Marca marcaSeleccionada = null;
+            if (valorMarca instanceof Marca m) {
 
-if (valorMarca instanceof Marca m) {
+                if (m.id() > 0) {
+                    marcaSeleccionada = m;
+                }
 
-    if (m.id() > 0) {
-        marcaSeleccionada = m;
-    }
+                nombreMarca = m.nombre();
 
-    nombreMarca = m.nombre();
-
-} else if (valorMarca != null) {
-
-    nombreMarca = valorMarca.toString().strip();
-}
+            } else if (valorMarca != null) {
+                nombreMarca = valorMarca.toString().strip();
+            }
 
             if (categoria == null || venta.signum() <= 0) {
                 throw new IllegalArgumentException(
                         "Selecciona una categoría y escribe un precio de venta mayor a cero.");
             }
 
+            // Se incluye la cobertura en el producto.
             var producto = new Producto(
                     id,
                     codigo,
@@ -319,19 +344,23 @@ if (valorMarca instanceof Marca m) {
                     compra,
                     venta,
                     unidad,
+                    cobertura,
                     categoria,
                     marcaSeleccionada,
                     new Inventario(stock, minimo),
                     vista.activo.isSelected());
+
             final String nombreMarcaFinal = nombreMarca;
 
             Acciones.consultar(vista, () -> {
                 dao.guardar(producto, nombreMarcaFinal);
                 return producto.codigo();
             }, codigoGuardado -> {
+
                 javax.swing.JOptionPane.showMessageDialog(
                         vista,
                         "Producto guardado: " + codigoGuardado);
+
                 cargar();
             });
 
@@ -340,6 +369,7 @@ if (valorMarca instanceof Marca m) {
         }
     }
 
+    // Elimina el producto del catálogo.
     private void eliminar() {
 
         if (!esAdministrador()) {
@@ -370,9 +400,11 @@ if (valorMarca instanceof Marca m) {
             dao.eliminar(idProducto);
             return idProducto;
         }, resultado -> {
+
             javax.swing.JOptionPane.showMessageDialog(
                     vista,
                     "Producto desactivado correctamente.");
+
             cargar();
         });
     }

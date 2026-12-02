@@ -15,6 +15,7 @@ public final class CatalogoVista extends JPanel {
     public final JTextField compra = new JTextField();
     public final JTextField venta = new JTextField();
     public final JTextField unidad = new JTextField();
+    public final JTextField cobertura = new JTextField();
     public final JTextField stock = new JTextField();
     public final JTextField minimo = new JTextField();
     public final JTextField buscar = new JTextField(25);
@@ -102,6 +103,7 @@ public final class CatalogoVista extends JPanel {
         Estilo.campo(datos, "Compra (COP)", compra);
         Estilo.campo(datos, "Venta (COP)", venta);
         Estilo.campo(datos, "Unidad", unidad);
+        Estilo.campo(datos, "Cobertura (m² por unidad)", cobertura);
         Estilo.campo(datos, "Categoría", categoria);
         Estilo.campo(datos, "Marca", marca);
         Estilo.campo(datos, "Stock", stock);
