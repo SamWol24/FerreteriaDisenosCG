@@ -29,25 +29,26 @@ public final class CalculadoraMateriales {
                     "El producto no tiene un rendimiento válido registrado.");
         }
 
-        // Calcula la cantidad según el tipo de rendimiento.
+        // Aplica el desperdicio al área total.
+        BigDecimal areaConDesperdicio = area.multiply(
+                BigDecimal.ONE.add(desperdicio.movePointLeft(2)));
+
+        // Calcula la cantidad según el rendimiento del producto.
         BigDecimal cantidad = switch (producto.tipoRendimiento()) {
 
             case "M2_POR_UNIDAD" ->
-                area.divide(rendimiento, 12, RoundingMode.CEILING);
+                areaConDesperdicio.divide(
+                        rendimiento, 12, RoundingMode.CEILING);
 
             case "UNIDADES_POR_M2", "KG_POR_M2", "M3_POR_M2" ->
-                area.multiply(rendimiento);
+                areaConDesperdicio.multiply(rendimiento);
 
             default ->
                 throw new IllegalArgumentException(
                         "El producto tiene un tipo de rendimiento no válido.");
         };
 
-        // Aplica el porcentaje de desperdicio.
-        cantidad = cantidad.multiply(
-                BigDecimal.ONE.add(desperdicio.movePointLeft(2)));
-
-        // Redondea hacia arriba según la configuración.
+        // Redondea la cantidad calculada.
         cantidad = cantidad.setScale(
                 unidadEntera ? 0 : 3,
                 RoundingMode.CEILING);
